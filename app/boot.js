@@ -1,6 +1,8 @@
 'use strict';
 /* Loads the web player into another page (for example a Blogger blog served over http). */
 (async()=>{const base=document.currentScript.src.replace(/[^/]*$/,'');
+ /* http playlists only work on an http page. Try once; the mark stops a loop if the browser upgrades back to https. */
+ if(location.protocol==='https:'&&location.hash!=='#h'){location.replace('http://'+location.host+location.pathname+location.search+'#h');return}
  try{const r=await fetch(base+'index.html');if(!r.ok)throw 0;
   const d=new DOMParser().parseFromString(await r.text(),'text/html');
   document.querySelectorAll('style,link[rel=stylesheet]').forEach(e=>e.remove());

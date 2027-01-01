@@ -1,8 +1,8 @@
 'use strict';
-const T={tr:{vlc:'▶ VLC’de aç',getvlc:'VLC’yi indir (ücretsiz)',dl:'1. Listeyi indir',httpHelp:'Sunucunuz http kullanıyor. Önce “Listeyi indir”e dokunup dosyayı kaydedin, sonra aşağıdan o dosyayı seçin. Yayınlar ücretsiz VLC uygulamasında açılır.',vlcNeed:'Bu yayın http. VLC ile açın.',m3u:'M3U listesi ekle',load:'Yükle',file:'Adres açılmazsa listeyi dosya olarak seç:',demo:'Test listesi',wipe:'Verileri sil',legal:'Movi IPTV yalnızca bir oynatıcıdır; içerik sağlamaz. Yalnızca izleme hakkınız olan listeleri ekleyin. Liste ve şifreler cihazınızda kalır.',
+const T={tr:{protoOk:'Bağlantı: http ✓ (http listeler açılır)',protoBad:'Bağlantı: https ✗ — tarayıcı adresi https’e çevirdi, http listeler açılmaz.',upgraded:'Tarayıcı sayfayı https yaptı. iPhone Ayarlar → Uygulamalar → Safari bölümünde güvenli olmayan bağlantı uyarısını kapatın, sonra adresi http:// ile yeniden açın.',vlc:'▶ VLC’de aç',getvlc:'VLC’yi indir (ücretsiz)',dl:'1. Listeyi indir',httpHelp:'Sunucunuz http kullanıyor. Önce “Listeyi indir”e dokunup dosyayı kaydedin, sonra aşağıdan o dosyayı seçin. Yayınlar ücretsiz VLC uygulamasında açılır.',vlcNeed:'Bu yayın http. VLC ile açın.',m3u:'M3U listesi ekle',load:'Yükle',file:'Adres açılmazsa listeyi dosya olarak seç:',demo:'Test listesi',wipe:'Verileri sil',legal:'Movi IPTV yalnızca bir oynatıcıdır; içerik sağlamaz. Yalnızca izleme hakkınız olan listeleri ekleyin. Liste ve şifreler cihazınızda kalır.',
 install:'📲 iPhone’a kurmak için: Safari’de Paylaş düğmesi → “Ana Ekrana Ekle”.',live:'Canlı TV',movie:'Filmler',series:'Diziler',fav:'Favoriler',all:'Tüm kategoriler',search:'Ara…',more:'Daha fazla',close:'Kapat',full:'Tam ekran',setup:'Listem',busy:'Yükleniyor…',
 empty:'Listede yayın bulunamadı.',net:'Açılamadı. Sunucu tarayıcıdan erişime izin vermiyor olabilir. M3U için listeyi dosya olarak seçmeyi deneyin.',http:'Bu adres http. Tarayıcı güvenlik nedeniyle engeller; https adresi gerekir.',play:'Bu yayın tarayıcıda oynatılamadı (biçim desteklenmiyor veya sunucu engelliyor).',confirm:'Tüm liste ve favoriler silinsin mi?',none:'Sonuç yok.'},
-en:{vlc:'▶ Open in VLC',getvlc:'Get VLC (free)',dl:'1. Download playlist',httpHelp:'Your server uses http. Tap “Download playlist” and save the file, then choose that file below. Streams open in the free VLC app.',vlcNeed:'This stream is http. Open it in VLC.',m3u:'Add an M3U playlist',load:'Load',file:'If the address fails, choose the playlist as a file:',demo:'Test playlist',wipe:'Delete data',legal:'Movi IPTV is only a player and provides no content. Add only playlists you have the right to watch. Playlists and passwords stay on your device.',
+en:{protoOk:'Connection: http ✓ (http playlists work)',protoBad:'Connection: https ✗ — the browser switched to https, http playlists will not open.',upgraded:'The browser switched the page to https. In iPhone Settings → Apps → Safari turn off the insecure connection warning, then reopen the address with http://.',vlc:'▶ Open in VLC',getvlc:'Get VLC (free)',dl:'1. Download playlist',httpHelp:'Your server uses http. Tap “Download playlist” and save the file, then choose that file below. Streams open in the free VLC app.',vlcNeed:'This stream is http. Open it in VLC.',m3u:'Add an M3U playlist',load:'Load',file:'If the address fails, choose the playlist as a file:',demo:'Test playlist',wipe:'Delete data',legal:'Movi IPTV is only a player and provides no content. Add only playlists you have the right to watch. Playlists and passwords stay on your device.',
 install:'📲 To install on iPhone: in Safari tap Share → “Add to Home Screen”.',live:'Live TV',movie:'Movies',series:'Series',fav:'Favourites',all:'All categories',search:'Search…',more:'Show more',close:'Close',full:'Full screen',setup:'My list',busy:'Loading…',
 empty:'No streams found in the playlist.',net:'Could not load. The server may not allow browser access. For M3U, try choosing the playlist as a file.',http:'This is an http address. The browser blocks it for security; an https address is needed.',play:'This stream could not be played in the browser (unsupported format or blocked by server).',confirm:'Delete all playlists and favourites?',none:'No results.'}};
 const $=id=>document.getElementById(id);
@@ -36,7 +36,9 @@ async function text(url){
 
 function done(list,x){if(!list.length){msg(t('empty'));return}items=list;xt=x;back=null;save();tab=['live','movie','series'].find(k=>list.some(i=>i.type===k))||'live';msg('');show('browse')}
 const fail=e=>msg(t(e.message==='http'?'http':'net'));
-function help(url){msg('');$('dl').href=url;$('help').hidden=false;scrollTo(0,0)}
+function help(url){
+ if(BASE&&location.protocol==='https:'){msg(t('upgraded'));scrollTo(0,0);return}
+ msg('');$('dl').href=url;$('help').hidden=false;scrollTo(0,0)}
 
 async function loadUrl(u){msg(t('busy'));$('help').hidden=true;try{done(parse(await text(u)),null)}catch(e){e.message==='http'?help(u):fail(e)}}
 
@@ -93,6 +95,7 @@ function render(){const all=filtered(),box=$('list');box.replaceChildren();
 function show(w){$('add').hidden=w!=='add';$('browse').hidden=w!=='browse';if(w==='browse'){limit=100;$('search').value='';tabs();groups();render()}}
 function words(){document.documentElement.lang=lang;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
  $('lang').textContent=lang==='tr'?'EN':'TR';$('setup').textContent=t('setup');$('close').textContent=t('close');$('full').textContent=t('full');$('more').textContent=t('more');$('search').placeholder=t('search');
+ $('proto').textContent=BASE?t(location.protocol==='https:'?'protoBad':'protoOk'):'';
  const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;$('install').textContent=standalone?'':t('install')}
 
 $('lang').onclick=()=>{lang=lang==='tr'?'en':'tr';set('lang',lang);words();msg('');if(!$('browse').hidden){tabs();groups();render()}};

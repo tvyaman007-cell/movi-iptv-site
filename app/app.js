@@ -1,8 +1,8 @@
 'use strict';
-const T={tr:{m3u:'M3U listesi ekle',load:'Yükle',file:'Adres açılmazsa listeyi dosya olarak seç:',demo:'Test listesi',wipe:'Verileri sil',legal:'Movi IPTV yalnızca bir oynatıcıdır; içerik sağlamaz. Yalnızca izleme hakkınız olan listeleri ekleyin. Liste ve şifreler cihazınızda kalır.',
+const T={tr:{vlc:'▶ VLC’de aç',getvlc:'VLC’yi indir (ücretsiz)',dl:'1. Listeyi indir',httpHelp:'Sunucunuz http kullanıyor. Önce “Listeyi indir”e dokunup dosyayı kaydedin, sonra aşağıdan o dosyayı seçin. Yayınlar ücretsiz VLC uygulamasında açılır.',vlcNeed:'Bu yayın http. VLC ile açın.',m3u:'M3U listesi ekle',load:'Yükle',file:'Adres açılmazsa listeyi dosya olarak seç:',demo:'Test listesi',wipe:'Verileri sil',legal:'Movi IPTV yalnızca bir oynatıcıdır; içerik sağlamaz. Yalnızca izleme hakkınız olan listeleri ekleyin. Liste ve şifreler cihazınızda kalır.',
 install:'📲 iPhone’a kurmak için: Safari’de Paylaş düğmesi → “Ana Ekrana Ekle”.',live:'Canlı TV',movie:'Filmler',series:'Diziler',fav:'Favoriler',all:'Tüm kategoriler',search:'Ara…',more:'Daha fazla',close:'Kapat',full:'Tam ekran',setup:'Listem',busy:'Yükleniyor…',
 empty:'Listede yayın bulunamadı.',net:'Açılamadı. Sunucu tarayıcıdan erişime izin vermiyor olabilir. M3U için listeyi dosya olarak seçmeyi deneyin.',http:'Bu adres http. Tarayıcı güvenlik nedeniyle engeller; https adresi gerekir.',play:'Bu yayın tarayıcıda oynatılamadı (biçim desteklenmiyor veya sunucu engelliyor).',confirm:'Tüm liste ve favoriler silinsin mi?',none:'Sonuç yok.'},
-en:{m3u:'Add an M3U playlist',load:'Load',file:'If the address fails, choose the playlist as a file:',demo:'Test playlist',wipe:'Delete data',legal:'Movi IPTV is only a player and provides no content. Add only playlists you have the right to watch. Playlists and passwords stay on your device.',
+en:{vlc:'▶ Open in VLC',getvlc:'Get VLC (free)',dl:'1. Download playlist',httpHelp:'Your server uses http. Tap “Download playlist” and save the file, then choose that file below. Streams open in the free VLC app.',vlcNeed:'This stream is http. Open it in VLC.',m3u:'Add an M3U playlist',load:'Load',file:'If the address fails, choose the playlist as a file:',demo:'Test playlist',wipe:'Delete data',legal:'Movi IPTV is only a player and provides no content. Add only playlists you have the right to watch. Playlists and passwords stay on your device.',
 install:'📲 To install on iPhone: in Safari tap Share → “Add to Home Screen”.',live:'Live TV',movie:'Movies',series:'Series',fav:'Favourites',all:'All categories',search:'Search…',more:'Show more',close:'Close',full:'Full screen',setup:'My list',busy:'Loading…',
 empty:'No streams found in the playlist.',net:'Could not load. The server may not allow browser access. For M3U, try choosing the playlist as a file.',http:'This is an http address. The browser blocks it for security; an https address is needed.',play:'This stream could not be played in the browser (unsupported format or blocked by server).',confirm:'Delete all playlists and favourites?',none:'No results.'}};
 const $=id=>document.getElementById(id);
@@ -26,18 +26,24 @@ function parse(text){const out=[];let cur=null;
     cur.type=/\/series\//i.test(line)||/S\d{1,2}\s?E\d{1,3}/i.test(cur.name)?'series':/\/movie\/|\.(mp4|mkv|avi|mov)(\?|$)/i.test(line)?'movie':'live';out.push(cur)}cur=null}}
  return out}
 
+/* An https page may not read http addresses, so try the same server over https first. */
+const blocked=u=>location.protocol==='https:'&&/^http:/i.test(u);
 async function text(url){
- if(location.protocol==='https:'&&/^http:/i.test(url))throw new Error('http');
+ if(blocked(url)){try{const s=await fetch(url.replace(/^http:/i,'https:'));if(s.ok)return await s.text()}catch(e){}throw new Error('http')}
  const r=await fetch(url);if(!r.ok)throw new Error('net');return r.text()}
 
 function done(list,x){if(!list.length){msg(t('empty'));return}items=list;xt=x;back=null;save();tab=['live','movie','series'].find(k=>list.some(i=>i.type===k))||'live';msg('');show('browse')}
 const fail=e=>msg(t(e.message==='http'?'http':'net'));
+function help(url){msg('');$('dl').href=url;$('help').hidden=false;scrollTo(0,0)}
 
-async function loadUrl(u){msg(t('busy'));try{done(parse(await text(u)),null)}catch(e){fail(e)}}
+async function loadUrl(u){msg(t('busy'));$('help').hidden=true;try{done(parse(await text(u)),null)}catch(e){e.message==='http'?help(u):fail(e)}}
 
 async function loadXtream(){const host=$('host').value.trim().replace(/\/+$/,''),u=encodeURIComponent($('user').value.trim()),p=encodeURIComponent($('pass').value.trim());
- if(!host||!u||!p)return;msg(t('busy'));
- try{const x={host,u,p},api=async a=>JSON.parse(await text(`${host}/player_api.php?username=${u}&password=${p}&action=${a}`)),out=[];
+ if(!host||!u||!p)return;msg(t('busy'));$('help').hidden=true;
+ if(!/^https?:\/\//i.test(host))return msg(t('net'));
+ const plain=host;let base=host;
+ if(blocked(base)){base=base.replace(/^http:/i,'https:');try{await text(`${base}/player_api.php?username=${u}&password=${p}`)}catch(e){return help(`${plain}/get.php?username=${u}&password=${p}&type=m3u_plus&output=m3u8`)}}
+ try{const host=base,x={host,u,p},api=async a=>JSON.parse(await text(`${host}/player_api.php?username=${u}&password=${p}&action=${a}`)),out=[];
   for(const [type,cats,streams] of [['live','get_live_categories','get_live_streams'],['movie','get_vod_categories','get_vod_streams'],['series','get_series_categories','get_series']]){
    const names=new Map((await api(cats)).map(c=>[String(c.category_id),c.category_name]));
    for(const s of await api(streams)){const it={type,name:String(s.name||'?'),logo:s.stream_icon||s.cover||'',group:names.get(String(s.category_id))||''};
@@ -54,8 +60,10 @@ let hls=null;
 function stop(){const v=$('video');if(hls){hls.destroy();hls=null}v.pause();v.removeAttribute('src');v.load()}
 function play(it){
  if(it.sid!==undefined){episodes(it);return}
- if(location.protocol==='https:'&&/^http:/i.test(it.url)){msg(t('http'));scrollTo(0,0);return}
  stop();msg('');$('player').hidden=false;$('now').textContent=it.name;const v=$('video');
+ $('vlc').href='vlc-x-callback://x-callback-url/stream?url='+encodeURIComponent(it.url);
+ v.hidden=$('full').hidden=blocked(it.url);
+ if(blocked(it.url)){msg(t('vlcNeed'));scrollTo(0,0);return}
  const isHls=/\.m3u8(\?|$)/i.test(it.url),native=v.canPlayType('application/vnd.apple.mpegurl');
  if(isHls&&!native){const go=()=>{if(window.Hls&&Hls.isSupported()){hls=new Hls();hls.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)msg(t('play'))});hls.loadSource(it.url);hls.attachMedia(v)}else msg(t('play'))};
   if(window.Hls)go();else{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.light.min.js';s.onload=go;s.onerror=()=>msg(t('play'));document.head.append(s)}}
@@ -89,7 +97,7 @@ $('lang').onclick=()=>{lang=lang==='tr'?'en':'tr';set('lang',lang);words();msg('
 $('setup').onclick=()=>{msg('');show($('add').hidden||!items.length?'add':'browse')};
 $('loadUrl').onclick=()=>{const u=$('url').value.trim();if(u)loadUrl(u)};
 $('demo').onclick=()=>loadUrl('../test.m3u');
-$('file').onchange=async e=>{const f=e.target.files[0];if(f){msg(t('busy'));done(parse(await f.text()),null);e.target.value=''}};
+$('file').onchange=$('file2').onchange=async e=>{const f=e.target.files[0];if(f){msg(t('busy'));const l=parse(await f.text());if(l.length)$('help').hidden=true;done(l,null);e.target.value=''}};
 $('loadX').onclick=loadXtream;
 $('wipe').onclick=()=>{if(!confirm(t('confirm')))return;items=[];xt=null;favs.clear();set('favs',[]);db('readwrite',s=>s.delete('list')).catch(()=>{});['url','host','user','pass'].forEach(i=>$(i).value='');stop();$('player').hidden=true;msg('')};
 $('search').oninput=()=>{back=null;limit=100;render()};

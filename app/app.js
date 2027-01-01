@@ -6,6 +6,8 @@ en:{vlc:'▶ Open in VLC',getvlc:'Get VLC (free)',dl:'1. Download playlist',http
 install:'📲 To install on iPhone: in Safari tap Share → “Add to Home Screen”.',live:'Live TV',movie:'Movies',series:'Series',fav:'Favourites',all:'All categories',search:'Search…',more:'Show more',close:'Close',full:'Full screen',setup:'My list',busy:'Loading…',
 empty:'No streams found in the playlist.',net:'Could not load. The server may not allow browser access. For M3U, try choosing the playlist as a file.',http:'This is an http address. The browser blocks it for security; an https address is needed.',play:'This stream could not be played in the browser (unsupported format or blocked by server).',confirm:'Delete all playlists and favourites?',none:'No results.'}};
 const $=id=>document.getElementById(id);
+/* Set when boot.js embeds the player in another site. */
+const BASE=document.currentScript.dataset.base||'';
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let lang=get('lang',(navigator.language||'tr').startsWith('tr')?'tr':'en'),items=[],favs=new Set(get('favs',[])),tab='live',limit=100,back=null,xt=null;
@@ -96,7 +98,7 @@ function words(){document.documentElement.lang=lang;document.querySelectorAll('[
 $('lang').onclick=()=>{lang=lang==='tr'?'en':'tr';set('lang',lang);words();msg('');if(!$('browse').hidden){tabs();groups();render()}};
 $('setup').onclick=()=>{msg('');show($('add').hidden||!items.length?'add':'browse')};
 $('loadUrl').onclick=()=>{const u=$('url').value.trim();if(u)loadUrl(u)};
-$('demo').onclick=()=>loadUrl('../test.m3u');
+$('demo').onclick=()=>loadUrl(BASE+'../test.m3u');
 $('file').onchange=$('file2').onchange=async e=>{const f=e.target.files[0];if(f){msg(t('busy'));const l=parse(await f.text());if(l.length)$('help').hidden=true;done(l,null);e.target.value=''}};
 $('loadX').onclick=loadXtream;
 $('wipe').onclick=()=>{if(!confirm(t('confirm')))return;items=[];xt=null;favs.clear();set('favs',[]);db('readwrite',s=>s.delete('list')).catch(()=>{});['url','host','user','pass'].forEach(i=>$(i).value='');stop();$('player').hidden=true;msg('')};
@@ -108,4 +110,4 @@ $('full').onclick=()=>{const v=$('video');(v.requestFullscreen||v.webkitEnterFul
 $('video').onerror=()=>{if($('video').getAttribute('src'))msg(t('play'))};
 words();
 db('readonly',s=>s.get('list')).then(d=>{if(d&&d.items&&d.items.length){items=d.items;xt=d.xt;show('browse')}}).catch(()=>{});
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!BASE&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
